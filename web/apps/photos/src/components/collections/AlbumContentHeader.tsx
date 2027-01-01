@@ -6,10 +6,15 @@ import {
 } from "@/components/collections/CollectionShare";
 import type { FileListHeaderOrFooter } from "@/components/FileList";
 import { collectionHeadingHeight } from "@/components/gallery/header-styles";
+import { usePhotosNavigation } from "@/components/gallery/navigation/PhotosNavigationContext";
 import {
     AlbumsHeader,
     albumsHeaderHeight,
 } from "@/components/gallery/sections/albums/AlbumsHeader";
+import {
+    NestedAlbumsStrip,
+    nestedAlbumsStripHeight,
+} from "@/components/gallery/sections/albums/NestedAlbumsStrip";
 import { Box } from "@mui/material";
 import { useModalVisibility } from "ente-base/components/utils/modal";
 import type { Collection } from "ente-media/collection";
@@ -32,6 +37,7 @@ import {
 type AlbumContentHeaderProps = {
     collectionSummary: CollectionSummary | undefined;
     albums: CollectionSummary[];
+    nestedAlbums?: CollectionSummary[];
     activeCollection: Collection | undefined;
     setFileListHeader: (header: FileListHeaderOrFooter | undefined) => void;
     hasActiveFileSelection: boolean;
@@ -41,6 +47,8 @@ type AlbumContentHeaderProps = {
     | "onRemotePull"
     | "onAddSaveGroup"
     | "onEditAlbumDetails"
+    | "onCreateNestedAlbum"
+    | "collections"
     | "onCollectionSlideshow"
     | "onCollectionPrint"
     | "showBackToAlbums"
@@ -62,12 +70,17 @@ export const AlbumContentHeader: React.FC<AlbumContentHeaderProps> = ({
     shareSuggestionEmails,
     onRemotePull,
     onEditAlbumDetails,
+    onCreateNestedAlbum,
+    collections,
+    nestedAlbums = [],
     onAddSaveGroup,
     onCollectionSlideshow,
     onCollectionPrint,
     setFileListHeader,
     showBackToAlbums,
 }) => {
+    const { selectCollection } = usePhotosNavigation();
+    const nestedAlbumIDs = nestedAlbums.map((album) => album.id).join(",");
     const { show: showCollectionShare, props: collectionShareVisibilityProps } =
         useModalVisibility();
     const { show: showCollectionCast, props: collectionCastVisibilityProps } =
@@ -155,6 +168,8 @@ export const AlbumContentHeader: React.FC<AlbumContentHeaderProps> = ({
                             onCollectionManageLink={openCollectionManageLink}
                             onCollectionCast={showCollectionCast}
                             onEditAlbumDetails={onEditAlbumDetails}
+                            onCreateNestedAlbum={onCreateNestedAlbum}
+                            collections={collections}
                             hasActiveFileSelection={hasActiveFileSelection}
                             showSectionBack={
                                 (isHidden && !hasAlbums) ||
@@ -162,6 +177,13 @@ export const AlbumContentHeader: React.FC<AlbumContentHeaderProps> = ({
                                 collectionSummary.type == "trash"
                             }
                             onDescriptionHeightChange={setDescriptionHeight}
+                        />
+                    )}
+                    {nestedAlbums.length > 0 && (
+                        <NestedAlbumsStrip
+                            albums={nestedAlbums}
+                            collections={collections}
+                            onSelectAlbum={selectCollection}
                         />
                     )}
                 </Box>
@@ -178,7 +200,8 @@ export const AlbumContentHeader: React.FC<AlbumContentHeaderProps> = ({
             height:
                 (showItemsHeader ? collectionHeadingHeight : 0) +
                 (showSectionHeader ? sectionHeaderHeight : 0) +
-                (albumDescription ? descriptionHeight : 0),
+                (albumDescription ? descriptionHeight : 0) +
+                (nestedAlbums.length ? nestedAlbumsStripHeight : 0),
         });
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [
@@ -197,8 +220,12 @@ export const AlbumContentHeader: React.FC<AlbumContentHeaderProps> = ({
         onCollectionPrint,
         showBackToAlbums,
         onEditAlbumDetails,
+        onCreateNestedAlbum,
+        collections,
+        nestedAlbumIDs,
         albumDescription,
         descriptionHeight,
+        selectCollection,
     ]);
 
     return (

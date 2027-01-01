@@ -94,6 +94,7 @@ import { usePhotosAppContext } from "ente-new/photos/types/context";
 import { t } from "i18next";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Trans } from "react-i18next";
+import { MoveAlbumDialog } from "./MoveAlbumDialog";
 import { ReviewUploads, ReviewUploadsQuickOption } from "./ReviewUploads";
 
 export interface CollectionHeaderProps {
@@ -107,6 +108,8 @@ export interface CollectionHeaderProps {
     onCollectionSlideshow: () => void;
     onCollectionPrint: (appURL: string) => void;
     onEditAlbumDetails: () => void;
+    onCreateNestedAlbum?: () => void;
+    collections?: Collection[];
     hasActiveFileSelection: boolean;
     onAddSaveGroup: AddSaveGroup;
     showBackToAlbums: boolean;
@@ -248,6 +251,8 @@ const CollectionHeaderOptions: React.FC<CollectionHeaderProps> = ({
     onCollectionSlideshow,
     onCollectionPrint,
     onEditAlbumDetails,
+    onCreateNestedAlbum,
+    collections,
     hasActiveFileSelection,
     onAddSaveGroup,
     isActiveCollectionDownloadInProgress,
@@ -266,6 +271,8 @@ const CollectionHeaderOptions: React.FC<CollectionHeaderProps> = ({
     const { show: showSortOrderMenu, props: sortOrderMenuVisibilityProps } =
         useModalVisibility();
     const { show: showReviewUploads, props: reviewUploadsVisibilityProps } =
+        useModalVisibility();
+    const { show: showMoveAlbum, props: moveAlbumVisibilityProps } =
         useModalVisibility();
     const { isInternalUser } = useSettingsSnapshot();
 
@@ -309,22 +316,29 @@ const CollectionHeaderOptions: React.FC<CollectionHeaderProps> = ({
     const hasAlbumFiles = fileCount > 0;
 
     const confirmDeleteCollection = () => {
+        const nestedAlbumNote =
+            (collectionSummary.nestedAlbumCount ?? 0) > 0
+                ? ` ${t("delete_album_keeps_nested")}`
+                : "";
         if (hasAlbumFiles) {
             showMiniDialog({
                 title: t("delete_album_title"),
                 kind: "info",
                 message: (
-                    <Trans
-                        i18nKey={"delete_album_message"}
-                        components={{
-                            a: (
-                                <Box
-                                    component={"span"}
-                                    sx={{ color: "text.base" }}
-                                />
-                            ),
-                        }}
-                    />
+                    <>
+                        <Trans
+                            i18nKey={"delete_album_message"}
+                            components={{
+                                a: (
+                                    <Box
+                                        component={"span"}
+                                        sx={{ color: "text.base" }}
+                                    />
+                                ),
+                            }}
+                        />
+                        {nestedAlbumNote}
+                    </>
                 ),
                 continue: {
                     text: t("keep_photos"),
@@ -344,17 +358,20 @@ const CollectionHeaderOptions: React.FC<CollectionHeaderProps> = ({
             title: t("delete_album_title"),
             kind: "info",
             message: (
-                <Trans
-                    i18nKey={"delete_album_message_no_photos"}
-                    components={{
-                        a: (
-                            <Box
-                                component={"span"}
-                                sx={{ color: "text.base" }}
-                            />
-                        ),
-                    }}
-                />
+                <>
+                    <Trans
+                        i18nKey={"delete_album_message_no_photos"}
+                        components={{
+                            a: (
+                                <Box
+                                    component={"span"}
+                                    sx={{ color: "text.base" }}
+                                />
+                            ),
+                        }}
+                    />
+                    {nestedAlbumNote}
+                </>
             ),
             continue: {
                 text: t("delete_album"),
@@ -661,6 +678,26 @@ const CollectionHeaderOptions: React.FC<CollectionHeaderProps> = ({
                         {t("edit_details")}
                     </ContextMenuItem>
                 ),
+                activeCollection && onCreateNestedAlbum && (
+                    <ContextMenuItem
+                        key="create-nested"
+                        onClick={onCreateNestedAlbum}
+                    >
+                        <HugeiconsIcon icon={Edit02Icon} size={20} />
+                        {t("create_nested_album")}
+                    </ContextMenuItem>
+                ),
+                activeCollection &&
+                    collections &&
+                    activeCollection.owner.id == ensureLocalUser().id && (
+                        <ContextMenuItem
+                            key="move-album"
+                            onClick={showMoveAlbum}
+                        >
+                            <HugeiconsIcon icon={Edit02Icon} size={20} />
+                            {t("move_album")}
+                        </ContextMenuItem>
+                    ),
                 <ContextMenuItem key="sort" onClick={showSortOrderMenu}>
                     <HugeiconsIcon icon={Sorting05Icon} size={20} />
                     {t("sort_by")}
@@ -884,6 +921,17 @@ const CollectionHeaderOptions: React.FC<CollectionHeaderProps> = ({
                     onReviewed={() => void onRemotePull({ silent: true })}
                 />
             )}
+            {activeCollection &&
+                collections &&
+                activeCollection.owner.id == ensureLocalUser().id && (
+                    <MoveAlbumDialog
+                        {...moveAlbumVisibilityProps}
+                        collection={activeCollection}
+                        collections={collections}
+                        userID={ensureLocalUser().id}
+                        onRemotePull={() => onRemotePull({ silent: true })}
+                    />
+                )}
             <CollectionSortOrderMenu
                 {...sortOrderMenuVisibilityProps}
                 overflowMenuIconRef={overflowMenuIconRef}

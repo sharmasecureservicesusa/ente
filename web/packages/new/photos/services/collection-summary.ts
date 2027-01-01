@@ -50,6 +50,8 @@ export interface CollectionSummary {
     updationTime: number | undefined;
     sortPriority: CollectionSummarySortPriority;
     order?: number;
+    parentCollectionID?: number;
+    nestedAlbumCount?: number;
 }
 
 export type CollectionSummaries = Map<number, CollectionSummary>;
@@ -91,6 +93,7 @@ export const canMoveToCollection = ({ attributes }: CollectionSummary) =>
 
 export const isBulkDeletableEmptyAlbum = (cs: CollectionSummary) =>
     cs.fileCount == 0 &&
+    (cs.nestedAlbumCount ?? 0) == 0 &&
     (cs.type == "album" || cs.type == "folder") &&
     !cs.attributes.has("system") &&
     !cs.attributes.has("shared") &&

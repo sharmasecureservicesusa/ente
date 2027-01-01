@@ -111,6 +111,22 @@ describe("album navigation data", () => {
         expect(ids(data.overviewAlbums)).toEqual([100]);
     });
 
+    test("hides nested albums from the overview unless search is active", () => {
+        const summaries = [
+            album(1, { name: "Personal" }),
+            album(2, { name: "Canada 2026", parentCollectionID: 1 }),
+            album(3, { name: "Canada 2025", parentCollectionID: 1 }),
+        ];
+        const browsing = navigationData(summaries);
+        expect(ids(browsing.overviewAlbums)).toEqual([1]);
+        expect(ids(browsing.sidebarCollectionSummaries)).toEqual([1]);
+        const searching = navigationData(summaries, {
+            albumSearchQuery: "Canada",
+        });
+        expect(ids(searching.overviewAlbums)).toEqual([3, 2]);
+        expect(ids(searching.sidebarCollectionSummaries)).toEqual([3, 2]);
+    });
+
     test("keeps the empty-album group available when only one of three empty albums matches", () => {
         const data = navigationData(
             [1, 2, 3].map((id) => album(id, { fileCount: 0 })),

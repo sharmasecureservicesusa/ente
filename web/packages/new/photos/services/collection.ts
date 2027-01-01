@@ -32,6 +32,7 @@ import {
     createMagicMetadata,
     encryptMagicMetadata,
 } from "ente-media/magic-metadata";
+import { NestedAlbumHierarchy } from "ente-media/nested-albums";
 import {
     ensureCollectionKeyShareable as ensureKeyShareable,
     createPhotobookImportLink as importPhotobook,
@@ -80,8 +81,12 @@ const collectionSession = () => {
 const pqMarker = (): Record<string, boolean> =>
     collectionSession().acceptsPq ? { pq: true } : {};
 
-export const createAlbum = (albumName: string) =>
-    createCollection(albumName, "album");
+export const createAlbum = (albumName: string, parentCollectionID?: number) =>
+    createCollection(
+        albumName,
+        "album",
+        parentCollectionID ? { parentCollectionID } : undefined,
+    );
 
 export const createQuickLinkCollection = (
     name: string,
@@ -92,14 +97,26 @@ export const createQuickLinkCollection = (
         visibility,
     });
 
-export const createHiddenAlbum = (albumName: string) =>
-    createCollection(albumName, "album", { visibility: ItemVisibility.hidden });
+export const createHiddenAlbum = (
+    albumName: string,
+    parentCollectionID?: number,
+) =>
+    createCollection(albumName, "album", {
+        visibility: ItemVisibility.hidden,
+        ...(parentCollectionID ? { parentCollectionID } : {}),
+    });
 
 const createCollection = async (
     name: string,
     type: CollectionType,
     magicMetadataData?: CollectionPrivateMagicMetadataData,
 ): Promise<Collection> => {
+    const parentCollectionID = magicMetadataData?.parentCollectionID;
+    if (parentCollectionID) {
+        await assertValidAlbumParent(parentCollectionID, {
+            visibility: magicMetadataData.visibility ?? ItemVisibility.visible,
+        });
+    }
     const collectionKey = await generateKey();
     const lockedKey = await lockCollectionKey(
         collectionSession(),
@@ -991,6 +1008,8 @@ export const deleteCollection = async (
 ) => {
     const keepFiles = opts?.keepFiles ?? false;
 
+    await unparentNestedAlbums(collectionID);
+
     if (keepFiles) {
         const collectionFiles = await savedCollectionFiles();
         await removeFromOwnCollection(
@@ -1057,6 +1076,93 @@ export const updateCollectionOrder = async (
     collection: Collection,
     order: CollectionOrder,
 ) => updateCollectionPrivateMagicMetadata(collection, { order });
+
+export const updateCollectionParent = async (
+    collection: Collection,
+    parentCollectionID: number,
+) => {
+    const userID = ensureLocalUser().id;
+    if (collection.owner.id != userID) {
+        throw new Error("Only the album owner can change nested albums");
+    }
+    const collections = await savedCollections();
+    const nodes = NestedAlbumHierarchy.nodesFromCollections(
+        collections,
+        userID,
+    );
+    if (
+        !NestedAlbumHierarchy.canMove(
+            collection.id,
+            parentCollectionID,
+            nodes,
+            userID,
+        )
+    ) {
+        throw new Error("That album cannot be moved there");
+    }
+    await updateCollectionPrivateMagicMetadata(collection, {
+        parentCollectionID:
+            parentCollectionID || NestedAlbumHierarchy.rootParentID,
+    });
+};
+
+const assertValidAlbumParent = async (
+    parentCollectionID: number,
+    { visibility }: { visibility: number },
+) => {
+    const userID = ensureLocalUser().id;
+    const collections = await savedCollections();
+    const parent = collections.find(
+        (collection) => collection.id == parentCollectionID,
+    );
+    if (!parent) throw new Error("Parent album not found");
+    const nodes = NestedAlbumHierarchy.nodesFromCollections(
+        collections,
+        userID,
+    );
+    const parentNode = NestedAlbumHierarchy.nodeFromCollection(parent, userID);
+    if (
+        !NestedAlbumHierarchy.canNest(parentNode, userID) ||
+        parentNode.visibility != visibility
+    ) {
+        throw new Error("Albums can only be nested inside your own albums");
+    }
+    if (
+        NestedAlbumHierarchy.depth(parent.id, nodes, userID) + 1 >
+        NestedAlbumHierarchy.maxDepth
+    ) {
+        throw new Error("Album nesting is too deep");
+    }
+};
+
+const unparentNestedAlbums = async (collectionID: number) => {
+    const userID = ensureLocalUser().id;
+    const collections = await savedCollections();
+    const deleted = collections.find(
+        (collection) => collection.id == collectionID,
+    );
+    if (deleted?.owner.id != userID) return;
+
+    const nodes = NestedAlbumHierarchy.nodesFromCollections(
+        collections,
+        userID,
+    );
+    const nextParentID = NestedAlbumHierarchy.effectiveParentID(
+        NestedAlbumHierarchy.nodeFromCollection(deleted, userID),
+        NestedAlbumHierarchy.nodesByID(nodes),
+        userID,
+    );
+    const children = NestedAlbumHierarchy.children(collectionID, nodes, userID);
+    for (const child of children) {
+        const childCollection = collections.find(
+            (collection) => collection.id == child.id,
+        );
+        if (!childCollection) continue;
+        await updateCollectionPrivateMagicMetadata(childCollection, {
+            parentCollectionID: nextParentID,
+        });
+    }
+};
 
 export const updateShareeCollectionOrder = async (
     collection: Collection,

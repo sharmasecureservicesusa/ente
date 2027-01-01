@@ -92,6 +92,21 @@ export const useAlbumActions = ({
     );
     const backToAlbums = useCallback(() => {
         const { albumMode, collectionID } = navigation.destination;
+        const summaries =
+            albumMode == "hidden-albums"
+                ? currentLibrary.current.hiddenCollectionSummaries
+                : albumMode == "archive-albums"
+                  ? currentLibrary.current.archivedCollectionSummaries
+                  : currentLibrary.current.normalCollectionSummaries;
+        const parentCollectionID =
+            collectionID !== undefined
+                ? summaries.get(collectionID)?.parentCollectionID
+                : undefined;
+        if (parentCollectionID) {
+            setAlbumSearchQuery("");
+            showSummary(parentCollectionID);
+            return;
+        }
         if (
             (albumMode == "hidden-albums" || albumMode == "archive-albums") &&
             collectionID !== undefined &&

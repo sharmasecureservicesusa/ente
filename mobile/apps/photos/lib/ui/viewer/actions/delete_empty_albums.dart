@@ -7,6 +7,7 @@ import 'package:photos/events/collection_updated_event.dart';
 import 'package:photos/models/collection/collection.dart';
 import 'package:photos/models/file/file.dart';
 import 'package:photos/services/collections_service.dart';
+import "package:photos/services/nested_album_service.dart";
 
 class DeleteEmptyAlbums extends StatefulWidget {
   final Future<void> Function()? onDeleted;
@@ -100,7 +101,10 @@ class _DeleteEmptyAlbumsState extends State<DeleteEmptyAlbums> {
         .getCollectionIDToNewestFileTime();
 
     collections.removeWhere(
-      (c) => !c.type.canDelete || idToFileTimeStamp.containsKey(c.id),
+      (c) =>
+          !c.type.canDelete ||
+          idToFileTimeStamp.containsKey(c.id) ||
+          NestedAlbumService.childCollections(c).isNotEmpty,
     );
     int failedCount = 0;
     final int totalCount = collections.length;

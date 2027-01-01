@@ -18,6 +18,7 @@ import "package:photos/events/guest_view_event.dart";
 import "package:photos/events/magic_sort_change_event.dart";
 import 'package:photos/events/subscription_purchased_event.dart';
 import 'package:photos/models/collection/collection.dart';
+import "package:photos/models/collection/nested_album_hierarchy.dart";
 import 'package:photos/models/device_collection.dart';
 import "package:photos/models/file/file.dart";
 import 'package:photos/models/freeable_space_info.dart';
@@ -28,6 +29,7 @@ import 'package:photos/module/download/gallery.dart';
 import 'package:photos/service_locator.dart';
 import 'package:photos/services/collections_service.dart';
 import "package:photos/services/files_service.dart";
+import "package:photos/services/nested_album_service.dart";
 import "package:photos/services/review_service.dart";
 import "package:photos/states/location_screen_state.dart";
 import "package:photos/theme/ente_theme.dart";
@@ -260,6 +262,8 @@ enum AlbumPopupAction {
   deleteLocation,
   galleryGuestView,
   makePhotobook,
+  createNestedAlbum,
+  moveAlbum,
 }
 
 class _GalleryAppBarWidgetState extends State<GalleryAppBarWidget> {
@@ -467,6 +471,78 @@ class _GalleryAppBarWidgetState extends State<GalleryAppBarWidget> {
         ],
       ],
     );
+  }
+
+  Future<void> _createNestedAlbum(BuildContext context) async {
+    final parent = widget.collection;
+    if (parent == null) return;
+    final albumName = await showTextInputDialog(
+      context,
+      title: context.strings.createNestedAlbum,
+      submitButtonLabel: context.strings.create,
+      hintText: context.strings.enterAlbumName,
+      alwaysShowSuccessState: false,
+      onSubmit: (name) async {
+        if (name.trim().isEmpty) return;
+        await CollectionsService.instance.createAlbum(
+          name.trim(),
+          parentCollectionID: parent.id,
+        );
+      },
+    );
+    if (albumName != null && mounted) {
+      setState(() {});
+    }
+  }
+
+  Future<void> _moveAlbum(BuildContext context) async {
+    final collection = widget.collection;
+    if (collection == null) return;
+    final userID = Configuration.instance.getUserID();
+    if (userID == null) return;
+    final collections = CollectionsService.instance.getCollectionsForUI(
+      includedShared: true,
+    );
+    final nodes = NestedAlbumService.nodesFromCollections(collections, userID);
+    final parents = NestedAlbumHierarchy.eligibleParents(
+      collection.id,
+      nodes,
+      userID,
+    );
+    final currentParentID = NestedAlbumService.effectiveParentID(collection);
+    final selected = await showModalBottomSheet<int>(
+      context: context,
+      builder: (sheetContext) {
+        return SafeArea(
+          child: ListView(
+            shrinkWrap: true,
+            children: [
+              ListTile(
+                title: Text(sheetContext.strings.moveAlbumToRoot),
+                enabled: currentParentID != 0,
+                onTap: () => Navigator.of(sheetContext).pop(0),
+              ),
+              for (final parent in parents)
+                ListTile(
+                  title: Text(
+                    collections
+                            .where((item) => item.id == parent.id)
+                            .firstOrNull
+                            ?.displayName ??
+                        "",
+                  ),
+                  enabled: parent.id != currentParentID,
+                  onTap: () => Navigator.of(sheetContext).pop(parent.id),
+                ),
+            ],
+          ),
+        );
+      },
+    );
+    if (selected == null) return;
+    if (!NestedAlbumService.canMove(collection, selected)) return;
+    await NestedAlbumService.moveAlbum(collection, selected);
+    if (mounted) setState(() {});
   }
 
   Future<void> _editAlbumDetails(BuildContext context) async {
@@ -921,6 +997,10 @@ class _GalleryAppBarWidgetState extends State<GalleryAppBarWidget> {
             await _onGalleryGuestViewClick();
           } else if (value == AlbumPopupAction.makePhotobook) {
             openPhotobook?.call();
+          } else if (value == AlbumPopupAction.createNestedAlbum) {
+            await _createNestedAlbum(context);
+          } else if (value == AlbumPopupAction.moveAlbum) {
+            await _moveAlbum(context);
           } else {
             showToast(context, context.strings.somethingWentWrong);
           }
@@ -980,6 +1060,24 @@ class _GalleryAppBarWidgetState extends State<GalleryAppBarWidget> {
         : false;
 
     return [
+      if (galleryType.canEditDetails())
+        _menuOption(
+          AlbumPopupAction.createNestedAlbum,
+          strings.createNestedAlbum,
+          const HugeIcon(
+            icon: HugeIcons.strokeRoundedAlbum02,
+            size: IconSizes.small,
+          ),
+        ),
+      if (galleryType.canEditDetails())
+        _menuOption(
+          AlbumPopupAction.moveAlbum,
+          strings.moveAlbum,
+          const HugeIcon(
+            icon: HugeIcons.strokeRoundedFolder01,
+            size: IconSizes.small,
+          ),
+        ),
       if (galleryType.canEditDetails())
         _menuOption(
           AlbumPopupAction.editDetails,

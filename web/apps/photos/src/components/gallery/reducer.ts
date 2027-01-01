@@ -18,6 +18,7 @@ import {
     type FilePrivateMagicMetadataData,
 } from "ente-media/file-metadata";
 import type { MagicMetadata } from "ente-media/magic-metadata";
+import { NestedAlbumHierarchy } from "ente-media/nested-albums";
 import {
     createCollectionNameByID,
     findDefaultHiddenCollectionIDs,
@@ -1037,7 +1038,35 @@ const createCollectionSummaries = (
             fileCount: collectionFiles?.length ?? 0,
             updationTime: collection.updationTime,
             sortPriority,
+            parentCollectionID:
+                collection.owner.id == user.id
+                    ? NestedAlbumHierarchy.parentID(collection)
+                    : NestedAlbumHierarchy.rootParentID,
         });
+    }
+
+    const nodes = NestedAlbumHierarchy.nodesFromCollections(
+        collections,
+        user.id,
+    );
+    for (const summary of collectionSummaries.values()) {
+        summary.parentCollectionID = NestedAlbumHierarchy.effectiveParentID(
+            nodes.find((node) => node.id == summary.id) ?? {
+                id: summary.id,
+                ownerID: user.id,
+                type: "album",
+                parentCollectionID: summary.parentCollectionID ?? 0,
+                visibility: 0,
+                isSystem: summary.attributes.has("system"),
+            },
+            NestedAlbumHierarchy.nodesByID(nodes),
+            user.id,
+        );
+        summary.nestedAlbumCount = NestedAlbumHierarchy.children(
+            summary.id,
+            nodes,
+            user.id,
+        ).length;
     }
 
     return collectionSummaries;
