@@ -141,7 +141,11 @@ export const AlbumsSection = ({
         props: editAlbumDetailsVisibilityProps,
     } = useModalVisibility();
     const createAlbum = useModalVisibility();
+    const showCreateAlbum = createAlbum.show;
     const [createFromOverview, setCreateFromOverview] = useState(false);
+    const [createParentCollectionID, setCreateParentCollectionID] = useState<
+        number | undefined
+    >();
     const { selectCollection, showAlbumOverview, openOverviewAlbum } =
         usePhotosNavigation();
     const sectionCollectionSummaries =
@@ -178,6 +182,17 @@ export const AlbumsSection = ({
     const sectionAlbums = useRegularAlbumsNavigation
         ? emptyAlbums
         : sidebarCollectionSummaries;
+    const nestedAlbums = useMemo(
+        () =>
+            activeCollectionSummary
+                ? [...sectionCollectionSummaries.values()].filter(
+                      (album) =>
+                          album.parentCollectionID ==
+                          activeCollectionSummary.id,
+                  )
+                : [],
+        [activeCollectionSummary, sectionCollectionSummaries],
+    );
     useEffect(() => {
         const available = visibleAlbumFilters([
             ...library.normalCollectionSummaries.values(),
@@ -199,6 +214,12 @@ export const AlbumsSection = ({
         );
         return !!group && !isSaveComplete(group) && !isSaveCancelled(group);
     }, [operations.saveGroups, activeCollectionID]);
+    const handleCreateNestedAlbum = useCallback(() => {
+        if (!activeCollection) return;
+        setCreateFromOverview(false);
+        setCreateParentCollectionID(activeCollection.id);
+        showCreateAlbum();
+    }, [activeCollection, showCreateAlbum]);
     const activeCollectionFiles = useMemo(() => {
         if (!activeCollection) return [];
         if (albumMode == "hidden-albums" || albumMode == "archive-albums") {
@@ -339,6 +360,7 @@ export const AlbumsSection = ({
                     activeCollectionID={activeCollectionID}
                     onCreateAlbum={() => {
                         setCreateFromOverview(false);
+                        setCreateParentCollectionID(undefined);
                         createAlbum.show();
                     }}
                     collectionsSortBy={collectionsSortBy}
@@ -372,6 +394,7 @@ export const AlbumsSection = ({
                     sortBy={collectionsSortBy}
                     onCreateAlbum={() => {
                         setCreateFromOverview(true);
+                        setCreateParentCollectionID(undefined);
                         createAlbum.show();
                     }}
                 />
@@ -380,9 +403,10 @@ export const AlbumsSection = ({
                     {...{ library, operations, navigation }}
                     header={fileListHeader}
                     suppressEmptyState={
-                        (activeCollectionSummary?.type == "hiddenItems" ||
+                        ((activeCollectionSummary?.type == "hiddenItems" ||
                             activeCollectionSummary?.type == "archiveItems") &&
-                        sectionAlbums.length > 0
+                            sectionAlbums.length > 0) ||
+                        (activeCollectionSummary?.nestedAlbumCount ?? 0) > 0
                     }
                     enableDateScrubber={
                         !library.isFirstLoad &&
@@ -407,6 +431,8 @@ export const AlbumsSection = ({
                     {(hasActiveFileSelection) => (
                         <AlbumContentHeader
                             albums={sectionAlbums}
+                            nestedAlbums={nestedAlbums}
+                            collections={library.collections}
                             user={user!}
                             activeCollection={activeCollection}
                             collectionSummary={activeCollectionSummary}
@@ -422,9 +448,16 @@ export const AlbumsSection = ({
                                     (activeCollectionSummary?.id ?? 0) > 0) ||
                                 (albumOpenedFromOverview !== undefined &&
                                     albumOpenedFromOverview.collectionID ===
-                                        activeCollectionSummary?.id)
+                                        activeCollectionSummary?.id) ||
+                                !!activeCollectionSummary?.parentCollectionID
                             }
                             onEditAlbumDetails={showEditAlbumDetails}
+                            onCreateNestedAlbum={
+                                activeCollection &&
+                                activeCollection.owner.id == user?.id
+                                    ? handleCreateNestedAlbum
+                                    : undefined
+                            }
                             onCollectionSlideshow={startSlideshow}
                             onCollectionPrint={setPhotobookURL}
                             emailByUserID={library.emailByUserID}
@@ -439,6 +472,7 @@ export const AlbumsSection = ({
             <CreateAlbumDialog
                 {...createAlbum.props}
                 isHidden={albumMode == "hidden-albums"}
+                parentCollectionID={createParentCollectionID}
                 onRemoteFilesPull={remoteFilesPull}
                 onSelectCollectionID={(id) => {
                     if (createFromOverview) openOverviewAlbum(id);

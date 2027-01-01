@@ -11,6 +11,7 @@ import { useLayoutEffect, useRef, type FC } from "react";
 
 interface CreateAlbumDialogProps extends ModalVisibilityProps {
     isHidden: boolean;
+    parentCollectionID?: number;
     onRemoteFilesPull: () => Promise<void>;
     onSelectCollectionID: (id: number) => void;
 }
@@ -19,6 +20,7 @@ export const CreateAlbumDialog: FC<CreateAlbumDialogProps> = ({
     open,
     onClose,
     isHidden,
+    parentCollectionID,
     onRemoteFilesPull,
     onSelectCollectionID,
 }) => {
@@ -38,8 +40,8 @@ export const CreateAlbumDialog: FC<CreateAlbumDialogProps> = ({
         const pending = submission.current;
         if (!pending.album) {
             pending.album = isHidden
-                ? await createHiddenAlbum(albumName)
-                : await createAlbum(albumName);
+                ? await createHiddenAlbum(albumName, parentCollectionID)
+                : await createAlbum(albumName, parentCollectionID);
         } else if (pending.album.name !== albumName) {
             await renameCollection(pending.album, albumName);
             pending.album = { ...pending.album, name: albumName };
@@ -54,7 +56,7 @@ export const CreateAlbumDialog: FC<CreateAlbumDialogProps> = ({
         <SingleInputDialog
             open={open}
             onClose={handleClose}
-            title={t("new_album")}
+            title={parentCollectionID ? t("new_nested_album") : t("new_album")}
             label={t("album_name")}
             submitButtonTitle={t("create")}
             onSubmit={handleCreateAlbum}

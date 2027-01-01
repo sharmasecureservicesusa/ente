@@ -243,6 +243,8 @@ export interface CollectionPrivateMagicMetadataData {
     subType?: number;
     visibility?: number;
     order?: number;
+    // Owner-only parent album ID. 0 or omitted means the album is at the root.
+    parentCollectionID?: number;
 }
 
 // Metadata Zod schemas use looseObject because unknown fields must be
@@ -252,6 +254,7 @@ export const CollectionPrivateMagicMetadataData = z.looseObject({
     subType: z.number().nullish().transform(nullToUndefined),
     visibility: z.number().nullish().transform(nullToUndefined),
     order: z.number().nullish().transform(nullToUndefined),
+    parentCollectionID: z.number().nullish().transform(nullToUndefined),
 });
 
 export interface CollectionPublicMagicMetadataData {

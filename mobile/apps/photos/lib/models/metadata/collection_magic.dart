@@ -12,6 +12,8 @@ const muteKey = "mute";
 
 const orderKey = "order";
 
+const parentCollectionIDKey = "parentCollectionID";
+
 const albumDescriptionKey = "caption";
 const maxAlbumDescriptionLength = 200;
 
@@ -25,7 +27,15 @@ class CollectionMagicMetadata {
   // Higher values give a collection higher display priority.
   int? order;
 
-  CollectionMagicMetadata({required this.visibility, this.subType, this.order});
+  // Owner-only parent album ID. Null or 0 means the album is at the root.
+  int? parentCollectionID;
+
+  CollectionMagicMetadata({
+    required this.visibility,
+    this.subType,
+    this.order,
+    this.parentCollectionID,
+  });
 
   Map<String, dynamic> toJson() {
     final result = {magicKeyVisibility: visibility};
@@ -34,6 +44,9 @@ class CollectionMagicMetadata {
     }
     if (order != null) {
       result[orderKey] = order!;
+    }
+    if (parentCollectionID != null) {
+      result[parentCollectionIDKey] = parentCollectionID!;
     }
     return result;
   }
@@ -49,6 +62,7 @@ class CollectionMagicMetadata {
       visibility: map[magicKeyVisibility] ?? visibleVisibility,
       subType: map[subTypeKey],
       order: map[orderKey],
+      parentCollectionID: map[parentCollectionIDKey],
     );
   }
 }

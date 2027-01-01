@@ -21,6 +21,7 @@ import "package:photos/models/metadata/common_keys.dart";
 import 'package:photos/services/account/user_service.dart';
 import 'package:photos/services/collections_service.dart';
 import 'package:photos/services/hidden_service.dart';
+import "package:photos/services/nested_album_service.dart";
 import 'package:photos/ui/components/action_sheet_widget.dart';
 import 'package:photos/ui/components/buttons/button_widget.dart';
 import 'package:photos/ui/components/models/button_type.dart';
@@ -435,7 +436,9 @@ class CollectionActions {
     return _showDeleteCollectionConfirmationSheet(
       context: bContext,
       title: bContext.strings.deleteAlbumQuestion,
-      message: bContext.strings.deleteAlbumDialog,
+      message: NestedAlbumService.childCollections(collection).isEmpty
+          ? bContext.strings.deleteAlbumDialog
+          : "${bContext.strings.deleteAlbumDialog}\n\n${bContext.strings.deleteAlbumKeepsNested}",
       keepPhotos: () async {
         try {
           await trashCollectionKeepingPhotos(collection);

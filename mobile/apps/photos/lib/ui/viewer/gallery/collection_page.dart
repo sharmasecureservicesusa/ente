@@ -17,6 +17,8 @@ import "package:photos/models/search/hierarchical/hierarchical_search_filter.dar
 import 'package:photos/models/selected_files.dart';
 import "package:photos/services/collections_service.dart";
 import 'package:photos/services/ignored_files_service.dart';
+import "package:photos/services/nested_album_service.dart";
+import "package:photos/ui/collections/album/horizontal_list.dart";
 import 'package:photos/ui/viewer/actions/file_selection_overlay_bar.dart';
 import "package:photos/ui/viewer/gallery/empty_album_state.dart";
 import 'package:photos/ui/viewer/gallery/empty_state.dart';
@@ -156,8 +158,12 @@ class _CollectionPageState extends State<CollectionPage> {
       coverHeroTag: _coverHeroTag,
       coverAppBarKey: _coverAppBarKey,
     );
+    final nestedAlbums = NestedAlbumService.childCollections(c.collection);
     final gallery = Gallery(
       appBar: appBar,
+      header: nestedAlbums.isEmpty
+          ? null
+          : AlbumHorizontalList(() async => nestedAlbums),
       asyncLoader: (creationStartTime, creationEndTime, {limit, asc}) async {
         final generation = ++_galleryLoadGeneration;
         final FileLoadResult result = await FilesDB.instance
@@ -205,7 +211,9 @@ class _CollectionPageState extends State<CollectionPage> {
       sortOrderFn: () => c.collection.pubMagicMetadata.fileSortOrder,
       addHeaderOrFooterEmptyState: false,
       showSelectAll: true,
-      emptyState: galleryType == GalleryType.ownedCollection
+      emptyState: nestedAlbums.isNotEmpty
+          ? const SizedBox.shrink()
+          : galleryType == GalleryType.ownedCollection
           ? EmptyAlbumState(
               c.collection,
               onAddPhotos: () {

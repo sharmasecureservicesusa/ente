@@ -11,6 +11,7 @@ import 'package:photos/events/contact_relationships_invalidated_event.dart';
 import 'package:photos/models/api/collection/user.dart';
 import 'package:photos/models/collection/collection.dart';
 import 'package:photos/services/collections_service.dart';
+import "package:photos/services/nested_album_service.dart";
 import 'package:photos/ui/actions/collection/collection_sharing_actions.dart';
 import 'package:photos/ui/sharing/add_people_sheet.dart';
 import 'package:photos/ui/sharing/manage_links_widget.dart';
@@ -94,7 +95,19 @@ class _ShareCollectionPageState extends State<ShareCollectionPage> {
       _collection.owner.email = Configuration.instance.getEmail() ?? "";
     }
     final sortedSharees = sortedCollectionSharees(_collection);
-    final children = <Widget>[ShareSectionTitle(context.strings.sharedWith)];
+    final children = <Widget>[
+      if (NestedAlbumService.childCollections(_collection).isNotEmpty)
+        Padding(
+          padding: const EdgeInsets.only(bottom: Spacing.md),
+          child: Text(
+            context.strings.nestedAlbumShareLimitation,
+            style: TextStyles.mini.copyWith(
+              color: context.componentColors.textLight,
+            ),
+          ),
+        ),
+      ShareSectionTitle(context.strings.sharedWith),
+    ];
 
     if (isOwner) {
       children.addAll([

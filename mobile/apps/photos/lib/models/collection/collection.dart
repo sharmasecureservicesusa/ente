@@ -164,6 +164,11 @@ class Collection {
 
   bool get isPinned => (magicMetadata.order ?? 0) != 0;
 
+  int get parentCollectionID {
+    final parentID = magicMetadata.parentCollectionID ?? 0;
+    return parentID > 0 ? parentID : 0;
+  }
+
   bool isHidden() {
     if (isDefaultHidden()) {
       return true;

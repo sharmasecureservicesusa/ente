@@ -513,6 +513,17 @@ export const CollectionShare: React.FC<CollectionShareProps> = ({
                         gap: "24px",
                     }}
                 >
+                    {(collectionSummary.nestedAlbumCount ?? 0) > 0 && (
+                        <Typography
+                            sx={{
+                                px: inPanel ? "8px" : "12px",
+                                color: "text.muted",
+                                fontSize: 13,
+                            }}
+                        >
+                            {t("nested_album_share_limitation")}
+                        </Typography>
+                    )}
                     {showEmailSection ? (
                         <EmailShare
                             onRootClose={onClose}

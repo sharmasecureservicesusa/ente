@@ -42,11 +42,13 @@ import 'package:photos/models/collection/collection_items.dart';
 import 'package:photos/models/file/file.dart';
 import "package:photos/models/files_split.dart";
 import "package:photos/models/metadata/collection_magic.dart";
+import "package:photos/models/metadata/common_keys.dart";
 import "package:photos/service_locator.dart";
 import 'package:photos/services/app_lifecycle_service.dart';
 import "package:photos/services/authenticated_session.dart";
 import "package:photos/services/favorites_service.dart";
 import 'package:photos/services/memory_share_service.dart';
+import "package:photos/services/nested_album_service.dart";
 import 'package:photos/services/sync/local_sync_service.dart';
 import 'package:photos/services/sync/remote_sync_service.dart';
 import "package:photos/settings/local_settings.dart";
@@ -1284,6 +1286,7 @@ class CollectionsService {
 
   Future<void> trashNonEmptyCollection(Collection collection) async {
     try {
+      await NestedAlbumService.unparentChildren(collection);
       await _turnOffDeviceFolderSync(collection);
       await collectionsGateway.deleteCollection(
         collectionID: collection.id,
@@ -1321,7 +1324,10 @@ class CollectionsService {
   }) async {
     try {
       if (!isBulkDelete) {
+        await NestedAlbumService.unparentChildren(collection);
         await _turnOffDeviceFolderSync(collection);
+      } else {
+        await NestedAlbumService.unparentChildren(collection);
       }
       // keepFiles makes the server reject deletion unless the album is empty;
       // false would trash any files still in it.
@@ -2177,7 +2183,15 @@ class CollectionsService {
     return _collectionIDToCollections[collectionID];
   }
 
-  Future<Collection> createAlbum(String albumName) async {
+  Future<Collection> createAlbum(
+    String albumName, {
+    int? parentCollectionID,
+  }) async {
+    if (parentCollectionID != null && parentCollectionID > 0) {
+      if (!NestedAlbumService.canCreateUnder(parentCollectionID)) {
+        throw ArgumentError("Albums can only be nested inside your own albums");
+      }
+    }
     final collectionKey = CryptoUtil.generateKey();
     final encryptedName = CryptoUtil.encryptSync(
       utf8.encode(albumName),
@@ -2195,6 +2209,17 @@ class CollectionsService {
         attributes: CollectionAttributes(),
       ),
     );
+    if (parentCollectionID != null && parentCollectionID > 0) {
+      await updateMagicMetadata(collection, {
+        "parentCollectionID": parentCollectionID,
+      });
+      final parent = NestedAlbumService.parentCollection(parentCollectionID);
+      if (parent?.isHidden() ?? false) {
+        await updateMagicMetadata(collection, {
+          magicKeyVisibility: hiddenVisibility,
+        });
+      }
+    }
     return collection;
   }
 

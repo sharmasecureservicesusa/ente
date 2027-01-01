@@ -63,24 +63,34 @@ export const useAlbumNavigationData = ({
             ),
         [eligibleCollectionSummaries, albumSearchQuery],
     );
+    const isSearching = !!albumSearchQuery.trim();
+    const browsableCollectionSummaries = useMemo(
+        () =>
+            isSearching
+                ? eligibleCollectionSummaries
+                : eligibleCollectionSummaries.filter(
+                      (album) => !(album.parentCollectionID ?? 0),
+                  ),
+        [eligibleCollectionSummaries, isSearching],
+    );
     // Sidebar searches span groups; the overview follows its selected group.
     const sidebarCollectionSummaries = useMemo(
         () =>
-            eligibleCollectionSummaries.filter((album) =>
+            browsableCollectionSummaries.filter((album) =>
                 album.name
                     .toLowerCase()
                     .includes(albumSearchQuery.trim().toLowerCase()),
             ),
-        [eligibleCollectionSummaries, albumSearchQuery],
+        [browsableCollectionSummaries, albumSearchQuery],
     );
     const overviewAlbums = useMemo(
         () =>
             filterAlbumSummaries(
-                eligibleCollectionSummaries,
+                browsableCollectionSummaries,
                 albumFilter,
                 albumSearchQuery,
             ),
-        [eligibleCollectionSummaries, albumFilter, albumSearchQuery],
+        [browsableCollectionSummaries, albumFilter, albumSearchQuery],
     );
 
     return { sidebarCollectionSummaries, overviewAlbums, visibleAlbumFilters };

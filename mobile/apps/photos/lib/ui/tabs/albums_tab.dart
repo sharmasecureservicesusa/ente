@@ -25,6 +25,7 @@ import "package:photos/models/home_tab.dart";
 import "package:photos/models/selected_albums.dart";
 import "package:photos/service_locator.dart";
 import "package:photos/services/collections_service.dart";
+import "package:photos/services/nested_album_service.dart";
 import "package:photos/services/sync/remote_sync_service.dart";
 import "package:photos/settings/local_settings.dart";
 import "package:photos/theme/ente_theme.dart";
@@ -574,10 +575,20 @@ class _AlbumsTabState extends State<AlbumsTab>
       );
     }
 
-    final enteCollections = _enteCollections.value;
+    final enteCollections = _enteCollections.value == null
+        ? null
+        : NestedAlbumService.rootCollections(
+            _enteCollections.value!,
+            searching: _hasSearchQuery,
+          );
     final sharedCollections = _sharedCollections.value;
     final receivedCollections = _receivedCollections.value;
-    final archivedCollections = _archivedCollections.value;
+    final archivedCollections = _archivedCollections.value == null
+        ? null
+        : NestedAlbumService.rootCollections(
+            _archivedCollections.value!,
+            searching: _hasSearchQuery,
+          );
     final filteredEnteCollections = enteCollections == null
         ? null
         : _filterCollectionsByQuery(enteCollections);
@@ -688,7 +699,12 @@ class _AlbumsTabState extends State<AlbumsTab>
     final Widget emptyState;
     switch (filter) {
       case _AlbumsFilter.ente:
-        collections = _enteCollections.value;
+        collections = _enteCollections.value == null
+            ? null
+            : NestedAlbumService.rootCollections(
+                _enteCollections.value!,
+                searching: _hasSearchQuery,
+              );
         showCreateAlbum = true;
         emptyState = const OnEnteEmptyState();
       case _AlbumsFilter.shared:
