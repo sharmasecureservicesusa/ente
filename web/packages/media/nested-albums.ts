@@ -1,7 +1,7 @@
 import { CollectionSubType, type Collection } from "./collection";
 import { ItemVisibility } from "./file-metadata";
 
-export interface NestedAlbumNode {
+interface NestedAlbumNode {
     id: number;
     ownerID: number;
     type: string;
